@@ -282,15 +282,17 @@ main() {
 	stale_bindings
 
 	log "Configuring kbuild for X6882 (O=$OUT_DIR)"
-	make O="$OUT_DIR" rustavailable gki_defconfig x6882_gki.fragment savedefconfig
-
-	log "Building Image, Image.gz, and dtbs (-j$JOBS)"
-	make -j"$JOBS" O="$OUT_DIR" dtbs Image Image.gz
+	make O="$OUT_DIR" rustavailable gki_defconfig x6882_gki.config savedefconfig
 
 	if [[ $BUILD_MODULES == 1 ]]; then
 		[[ -d $DEVICES_MODULES_DIR ]] || die "DEVICES_MODULES_DIR not found: $DEVICES_MODULES_DIR"
+		log "Building Image, Image.gz, dtbs, and in-tree modules (-j$JOBS)"
+		make -j"$JOBS" O="$OUT_DIR" dtbs Image Image.gz modules
 		log "Building X6882 out-of-tree modules ($DEVICES_MODULES_DIR)"
 		make -j"$JOBS" O="$OUT_DIR" M="$DEVICES_MODULES_DIR" modules
+	else
+		log "Building Image, Image.gz, and dtbs (-j$JOBS)"
+		make -j"$JOBS" O="$OUT_DIR" dtbs Image Image.gz
 	fi
 
 	report
