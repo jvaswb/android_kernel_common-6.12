@@ -1,9 +1,9 @@
 #!/bin/bash
-# Android 16 / 6.12 GKI kernel build for the Infinix X6871 (MT6895).
+# Android 16 / 6.12 GKI kernel build for the Infinix X6882 (MT6789).
 #
-# Builds arch/arm64/boot/Image into $OUT_DIR.  On first run the pinned
-# toolchains (LLVM, rustc, AOSP build-tools) and bindgen are downloaded into
-# $TOOLCHAIN_ROOT, so this script is self-contained on a fresh machine.
+# Builds arch/arm64/boot/Image and Image.gz into $OUT_DIR.  On first run the
+# pinned toolchains (LLVM, rustc, AOSP build-tools) and bindgen are downloaded
+# into $TOOLCHAIN_ROOT, so this script is self-contained on a fresh machine.
 #
 # Overridable environment:
 #   TOOLCHAIN        C toolchain          (default: kernel-llvm)
@@ -12,7 +12,12 @@
 #   TOOLCHAIN_ROOT   toolchain cache      (default: <repo>/toolchain)
 #   OUT_DIR          kbuild output dir    (default: <repo>/out)
 #   JOBS             parallel jobs        (default: all CPUs)
-#   LOCALVERSION     UTS release suffix   (default: -android16-5-mtk-Rama982/r1)
+#   LOCALVERSION     UTS release suffix   (default: -android16-5-x6882)
+#   BUILD_MODULES    set to 1 to also build out-of-tree X6882 modules from
+#                    DEVICES_MODULES_DIR  (default: 0)
+#   DEVICES_MODULES_DIR
+#                    path to android_kernel_devices_modules-6.12
+#                    (default: <repo>/../android_kernel_devices_modules-6.12)
 #   TZ               build timezone       (default: Asia/Jakarta)
 #   CLANG_URL / KERNEL_LLVM_URL / RUST_URL / BUILD_TOOLS_URL
 #                    toolchain archives   (default: AOSP / kernel.org)
@@ -54,7 +59,9 @@ readonly CLANG_URL KERNEL_LLVM_URL RUST_URL BUILD_TOOLS_URL
 TOOLCHAIN_ROOT=${TOOLCHAIN_ROOT:-$SCRIPT_DIR/toolchain}
 OUT_DIR=${OUT_DIR:-$SCRIPT_DIR/out}
 JOBS=${JOBS:-$(nproc --all 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
-LOCALVERSION=${LOCALVERSION:-"-android16-5-mtk-Rama982/r1"}
+LOCALVERSION=${LOCALVERSION:-"-android16-5-x6882"}
+BUILD_MODULES=${BUILD_MODULES:-0}
+DEVICES_MODULES_DIR=${DEVICES_MODULES_DIR:-$SCRIPT_DIR/../android_kernel_devices_modules-6.12}
 # Embedded in UTS_VERSION by init/Makefile ("date" honors TZ).
 TZ=${TZ:-Asia/Jakarta}
 
@@ -238,6 +245,7 @@ stale_bindings() {
 
 report() {
 	local image=$OUT_DIR/arch/arm64/boot/Image
+	local image_gz=$OUT_DIR/arch/arm64/boot/Image.gz
 	local uts_file=$OUT_DIR/include/generated/utsrelease.h
 	local version=
 
@@ -256,6 +264,10 @@ report() {
 	[[ -f $image ]] || die "build finished but $image is missing"
 	printf 'Image: %s (%s bytes)\n' "$image" "$(stat -c %s "$image")"
 	printf 'sha256: %s\n' "$(sha256sum "$image" | awk '{print $1}')"
+	if [[ -f $image_gz ]]; then
+		printf 'Image.gz: %s (%s bytes)\n' "$image_gz" "$(stat -c %s "$image_gz")"
+		printf 'sha256: %s\n' "$(sha256sum "$image_gz" | awk '{print $1}')"
+	fi
 }
 
 main() {
@@ -269,11 +281,17 @@ main() {
 	ensure_bindgen
 	stale_bindings
 
-	log "Configuring kbuild (O=$OUT_DIR)"
-	make O="$OUT_DIR" rustavailable gki_defconfig savedefconfig
+	log "Configuring kbuild for X6882 (O=$OUT_DIR)"
+	make O="$OUT_DIR" rustavailable gki_defconfig x6882_gki.fragment savedefconfig
 
-	log "Building Image (-j$JOBS)"
-	make -j"$JOBS" O="$OUT_DIR" dtbs Image
+	log "Building Image, Image.gz, and dtbs (-j$JOBS)"
+	make -j"$JOBS" O="$OUT_DIR" dtbs Image Image.gz
+
+	if [[ $BUILD_MODULES == 1 ]]; then
+		[[ -d $DEVICES_MODULES_DIR ]] || die "DEVICES_MODULES_DIR not found: $DEVICES_MODULES_DIR"
+		log "Building X6882 out-of-tree modules ($DEVICES_MODULES_DIR)"
+		make -j"$JOBS" O="$OUT_DIR" M="$DEVICES_MODULES_DIR" modules
+	fi
 
 	report
 }
