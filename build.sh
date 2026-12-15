@@ -12,7 +12,7 @@
 #   TOOLCHAIN_ROOT   toolchain cache      (default: <repo>/toolchain)
 #   OUT_DIR          kbuild output dir    (default: <repo>/out)
 #   JOBS             parallel jobs        (default: all CPUs)
-#   LOCALVERSION     UTS release suffix   (default: -android16-5-x6882)
+#   LOCALVERSION     UTS release suffix   (default: -android16-5-leif)
 #   BUILD_MODULES    set to 1 to also build out-of-tree X6882 modules from
 #                    DEVICES_MODULES_DIR  (default: 0)
 #   DEVICES_MODULES_DIR
@@ -59,7 +59,7 @@ readonly CLANG_URL KERNEL_LLVM_URL RUST_URL BUILD_TOOLS_URL
 TOOLCHAIN_ROOT=${TOOLCHAIN_ROOT:-$SCRIPT_DIR/toolchain}
 OUT_DIR=${OUT_DIR:-$SCRIPT_DIR/out}
 JOBS=${JOBS:-$(nproc --all 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}
-LOCALVERSION=${LOCALVERSION:-"-android16-5-x6882"}
+LOCALVERSION=${LOCALVERSION:-"-android16-5-leif"}
 BUILD_MODULES=${BUILD_MODULES:-0}
 DEVICES_MODULES_DIR=${DEVICES_MODULES_DIR:-$SCRIPT_DIR/../android_kernel_devices_modules-6.12}
 # Embedded in UTS_VERSION by init/Makefile ("date" honors TZ).
